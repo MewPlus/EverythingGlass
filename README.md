@@ -13,7 +13,7 @@ EverythingGlass 是独立开发的第三方搜索浮窗。它通过 [Everything 
 
 ## 开始使用
 
-1. 在 **Windows 11 x64** 上安装或解压 [Everything 1.4 完整版](https://www.voidtools.com/downloads/)，启动它并等待首次索引完成。已有可用的默认实例可以跳过这一步。请保持 Everything 在后台运行。
+1. 在 **Windows 11 x64** 上安装或解压 [Everything 1.4 完整版](https://www.voidtools.com/downloads/)。已有可用的默认实例可以跳过这一步。
 2. 下载上方的便携包，解压到自己可写的文件夹，双击 `EverythingGlass.exe`。扩展不要求管理员权限，也不会自动安装 Everything 或修改系统透明效果。
 3. 试试输入 `ext:pdf 研究计划`。上下键选择结果，按 **Ctrl + Enter** 在资源管理器中定位文件。
 
@@ -36,6 +36,15 @@ EverythingGlass 是独立开发的第三方搜索浮窗。它通过 [Everything 
 
 **快捷键冲突**　Ctrl + Shift + F 是全局快捷键，会优先于部分编辑器的查找命令。要恢复编辑器快捷键，点击放大镜，选择「退出浮窗」。若另一款程序已注册同一热键，直接启动本程序会提示冲突。
 
+## 按需启动与托盘图标
+
+从 v0.1.1 起，唤起浮窗时会检测 Everything 默认实例。若尚未运行，浮窗立即使用 [`-startup`](https://www.voidtools.com/support/everything/command_line_options/) 在后台启动它，无需先输入。等待索引时可以继续打字，就绪后自动执行最后的查询。重复唤起会复用正在启动的实例。超过 30 秒仍未就绪时，请检查系统授权提示或重新唤起。
+
+- **便携版**可在 `EverythingGlass.exe` 旁创建 UTF-8 文本文件 `everything-path.txt`，只写一行本地完整路径，例如 `D:\Tools\Everything\Everything.exe`。不要加参数。若指定的路径失效，请更新或删除该文件。
+- 没有路径文件时，扩展先检查 Windows 系统级启动项中名为 Everything 的标准路径，再检查 Program Files 和 Program Files (x86) 下的 Everything 目录。仅支持本地盘符下名为 `Everything.exe` 的程序。
+- **隐藏托盘图标**。扩展不创建通知区图标。按 Ctrl + E 打开原版，在「工具 → 选项 → 界面」中取消「显示托盘图标」，保留「在后台运行」。此项由 Everything 管理，扩展不会改写其配置。
+- 如需仅在搜索时运行 Everything，可单独关闭原版的开机启动，并保留扩展的 `--background` 登录启动项。关闭浮窗后，已启动的 Everything 会继续在后台运行。
+
 ## 外观与后台运行
 
 - 默认跟随 Windows 应用主题。可单独选浅色或深色，偏好写入程序旁的 `appearance.txt`。玻璃效果取决于系统合成器和透明效果设置。
@@ -46,7 +55,7 @@ EverythingGlass 是独立开发的第三方搜索浮窗。它通过 [Everything 
 
 本版本在 Windows 11 x64、Everything 1.4.1.1030 完整版上验证。仅连接默认 IPC 实例。若提示未连接，请检查 Everything 主程序是否运行、IPC 是否可用。仅运行 Everything 服务不足以完成查询。Lite 版、命名实例和 1.5 测试版不在本次验证范围内。
 
-「打开原版」优先读取运行实例的位置，再查找 Program Files 下的 Everything 目录。若使用便携版，请先手动启动 Everything。网络共享等非盘符路径请通过原版窗口打开。
+「打开原版」优先读取运行实例的位置，找不到时使用上述启动路径。网络共享等非盘符路径请通过原版窗口打开。
 
 ## 从源码构建
 
@@ -56,9 +65,10 @@ EverythingGlass 是独立开发的第三方搜索浮窗。它通过 [Everything 
 .\build.ps1         # 生成 bin\EverythingGlass.exe
 .\build.ps1 -Test   # 检查 IPC 报文、引号处理、浮窗加载和主题
 .\build.ps1 -Live   # 另向正在运行的 Everything 查询其自身路径
+.\build.ps1 -Cold   # 仅在默认实例已退出时使用，实际启动后台实例并验证查询
 ```
 
-测试不会注册全局快捷键、模拟输入或打开搜索结果。发布包未做代码签名，可将 `Get-FileHash .\EverythingGlass-win-x64.zip` 的 SHA-256 与同一 Release 的 `SHA256SUMS.txt` 对照。
+测试不会注册全局快捷键、模拟输入或打开搜索结果。冷启动测试会让 Everything 保持后台运行。发布包未做代码签名，可将 `Get-FileHash .\EverythingGlass-win-x64.zip` 的 SHA-256 与同一 Release 的 `SHA256SUMS.txt` 对照。
 
 ## 许可
 

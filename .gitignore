@@ -1,5 +1,6 @@
-/bin/
+﻿/bin/
 /appearance.txt
+/everything-path.txt
 *.user
 *.log
 .vs/

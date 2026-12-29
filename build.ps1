@@ -1,6 +1,7 @@
 ﻿param(
     [switch]$Test,
-    [switch]$Live
+    [switch]$Live,
+    [switch]$Cold
 )
 $ErrorActionPreference = 'Stop'
 $framework = Join-Path $env:WINDIR 'Microsoft.NET\Framework64\v4.0.30319'
@@ -28,10 +29,12 @@ try {
     $common = @('/nologo','/optimize','/platform:x64','/win32manifest:src\Glass.manifest','/resource:src\Glass.xaml,Glass.xaml')
     & $compiler @common @references /target:winexe /out:bin\EverythingGlass.exe @sources
     if ($LASTEXITCODE -ne 0) { throw '程序编译失败' }
-    if ($Test -or $Live) {
+    if ($Test -or $Live -or $Cold) {
         & $compiler @common @references /target:exe /main:GlassTests /out:bin\GlassTests.exe @sources tests\GlassTests.cs
         if ($LASTEXITCODE -ne 0) { throw '测试编译失败' }
-        if ($Live) { & .\bin\GlassTests.exe --live } else { & .\bin\GlassTests.exe }
+        if ($Cold) { & .\bin\GlassTests.exe --cold }
+        elseif ($Live) { & .\bin\GlassTests.exe --live }
+        else { & .\bin\GlassTests.exe }
         if ($LASTEXITCODE -ne 0) { throw '测试未通过' }
     }
     Get-FileHash -LiteralPath .\bin\EverythingGlass.exe -Algorithm SHA256

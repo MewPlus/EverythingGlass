@@ -109,7 +109,7 @@ class GlassTests
             {
                 ShutdownMode = ShutdownMode.OnExplicitShutdown
             };
-            new Glass().Smoke(args.Length == 1 && args[0] == "--live");
+            new Glass().Smoke(args.Length == 1 && args[0] == "--live", args.Length == 1 && args[0] == "--cold");
             app.Shutdown();
             return 0;
         }
@@ -123,7 +123,46 @@ class GlassTests
 
 partial class Glass
 {
-    public void Smoke(bool live)
+    void StartupTests()
+    {
+        int starts = 0;
+        findEngine = () => IntPtr.Zero;
+        startEngine = () => { System.Threading.Interlocked.Increment(ref starts); return null; };
+        indexReady = window => window != IntPtr.Zero;
+        OnOpen();
+        GlassTests.Check(launch != null && launch.Wait(2000) && starts == 1 && input.Text == "", "Launch on open before typing");
+        input.Text = "first";
+        input.Text = "last";
+        CheckEngine();
+        GlassTests.Check(pending && !debounce.IsEnabled && !timeout.IsEnabled, "Hold latest query while starting");
+        OnHide();
+        input.Clear();
+        OnOpen();
+        GlassTests.Check(starts == 1 && startupPoll.IsEnabled, "Coalesce repeated opens");
+        findEngine = () => (IntPtr)1;
+        indexReady = window => false;
+        CheckEngine();
+        GlassTests.Check(startupPoll.IsEnabled && starts == 1, "Wait for existing database");
+        indexReady = window => true;
+        CheckEngine();
+        OnOpen();
+        GlassTests.Check(!startupPoll.IsEnabled && launch == null && starts == 1, "Reuse ready instance");
+        findEngine = () => IntPtr.Zero;
+        startEngine = () => "模拟启动失败";
+        OnOpen();
+        if (launch != null) { launch.Wait(2000); CheckEngine(); }
+        GlassTests.Check(startupError == "模拟启动失败" && !startupPoll.IsEnabled, "End polling after launch error");
+        OnHide();
+        startEngine = Engine.StartBackground;
+        indexReady = Engine.IsReady;
+        findEngine = Engine.Window;
+        startupError = null;
+        triedStartup = false;
+        GlassTests.Check(Engine.LocalPath(@"\\server\share\Everything.exe") == null &&
+            Engine.LocalPath(@"C:\Other.exe") == null, "Reject UNC and unexpected executable names");
+    }
+
+    public void Smoke(bool live, bool cold)
     {
         Setup();
         GlassTests.Check(!win.IsVisible && input != null && list != null, "Load embedded XAML without showing the window");
@@ -141,8 +180,15 @@ partial class Glass
         }
 
         GlassTests.Check(win.Resources.Contains("Base"), "Light, dark and system themes");
-        if (!live)
+        StartupTests();
+        if (!live && !cold)
             return;
+        if (cold)
+        {
+            GlassTests.Check(Engine.Window() == IntPtr.Zero, "Cold start requires a stopped default instance");
+            OnOpen();
+            GlassTests.Check(launch != null && input.Text.Length == 0, "Real startup requested before typing");
+        }
         string engine = Engine.FindExecutable();
         GlassTests.Check(engine != null && File.Exists(engine), "Locate Everything");
         // 只在用户指定实时测试时向现有索引发送查询，不注册热键，不打开文件。
@@ -154,7 +200,7 @@ partial class Glass
         int ticks = 0;
         poll.Tick += delegate
         {
-            if (!pending || ++ticks > 160)
+            if (!pending || ++ticks > (cold ? 930 : 160))
                 frame.Continue = false;
         };
         input.Text = "exact:everything.exe";
@@ -169,6 +215,8 @@ partial class Glass
                 match = true;
         }
 
+        if (!match) Console.Error.WriteLine(status.Text);
         GlassTests.Check(!pending && match, "Find the live Everything executable through IPC");
+        GlassTests.Check(Engine.IsReady(Engine.Window()), "Index ready signal");
     }
 }

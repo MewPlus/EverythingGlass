@@ -199,6 +199,7 @@ partial class Glass
                 Dismiss();
             }
         };
+        startupPoll.Tick += delegate { CheckEngine(); };
         debounce.Interval = TimeSpan.FromMilliseconds(85);
         debounce.Tick += delegate
         {
@@ -219,6 +220,11 @@ partial class Glass
             bool any = input.Text.Trim().Length != 0;
             Display("Hint", input.Text.Length == 0);
             Display("Clear", input.Text.Length != 0);
+            if (startupPoll.IsEnabled)
+            {
+                pending = any;
+                return;
+            }
             if (!any)
             {
                 list.ItemsSource = null;
@@ -296,10 +302,12 @@ partial class Glass
         win.Activate();
         input.Focus();
         Keyboard.Focus(input);
+        OnOpen();
     }
 
     void Dismiss()
     {
+        OnHide();
         win.Hide();
         Display("Prefs", false);
         input.Clear();
@@ -385,12 +393,14 @@ partial class Glass
 
     void Search()
     {
-        server = Index.FindWindow("EVERYTHING_TASKBAR_NOTIFICATION", null);
+        server = findEngine();
         if (server == IntPtr.Zero)
         {
-            Error("Everything 尚未运行，请先打开原版");
+            if (startupError != null) Error(startupError);
+            else CheckEngine();
             return;
         }
+        startupError = null;
 
         timeout.Start();
         if (list.Items.Count == 0)
@@ -481,6 +491,7 @@ partial class Glass
 
     void Native()
     {
+        if (startupPoll.IsEnabled) return;
         string engine = Engine.FindExecutable();
         if (engine == null)
         {
