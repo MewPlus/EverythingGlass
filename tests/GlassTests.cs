@@ -1,0 +1,174 @@
+﻿using System;
+using System.IO;
+using System.Windows;
+using System.Windows.Threading;
+using System.Runtime.InteropServices;
+using System.Text;
+
+class GlassTests
+{
+    public static void Check(bool ok, string test)
+    {
+        if (!ok)
+            throw new Exception(test);
+        Console.WriteLine("PASS  " + test);
+    }
+
+    static void Packet()
+    {
+        // 构造一条 UTF-16 文件记录，覆盖长度字段、偏移量和截断数据。
+        const string name = "报告 1.pdf", dir = @"C:\示例";
+        byte[] data;
+        using (var ms = new MemoryStream())
+        using (var writer = new BinaryWriter(ms))
+        {
+            foreach (int v in new[]
+            {
+                3,
+                1,
+                0,
+                0x43,
+                14,
+                0,
+                28
+            }
+
+            )
+                writer.Write(v);
+            foreach (string s in new[]
+            {
+                name,
+                dir
+            }
+
+            )
+            {
+                writer.Write(s.Length);
+                writer.Write(Encoding.Unicode.GetBytes(s + "\0"));
+            }
+
+            writer.Write(0L);
+            data = ms.ToArray();
+        }
+
+        var c = new Index.Copy
+        {
+            size = data.Length,
+            data = Marshal.AllocHGlobal(data.Length)
+        };
+        try
+        {
+            Marshal.Copy(data, 0, c.data, data.Length);
+            int count;
+            var items = Index.Read(c, out count);
+            Check(count == 3 && items.Count == 1 && items[0].Full == Path.Combine(dir, name), "IPC Unicode result");
+            c.size--;
+            bool rejected = false;
+            try
+            {
+                Index.Read(c, out count);
+            }
+            catch (IOException)
+            {
+                rejected = true;
+            }
+            catch (InvalidDataException)
+            {
+                rejected = true;
+            }
+
+            Check(rejected, "Reject truncated packet");
+            c.size++;
+            Marshal.WriteInt32(c.data, 24, int.MaxValue);
+            rejected = false;
+            try
+            {
+                Index.Read(c, out count);
+            }
+            catch (InvalidDataException)
+            {
+                rejected = true;
+            }
+
+            Check(rejected, "Reject invalid offset");
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(c.data);
+        }
+    }
+
+    [STAThread]
+    public static int Main(string[] args)
+    {
+        try
+        {
+            Packet();
+            Check(Engine.Arguments("  \"one two\"  ") == "-n -s \"\"\"\"one two\"\"\"\"", "Quoted search text");
+            var app = new Application
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown
+            };
+            new Glass().Smoke(args.Length == 1 && args[0] == "--live");
+            app.Shutdown();
+            return 0;
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine(ex.Message);
+            return 1;
+        }
+    }
+}
+
+partial class Glass
+{
+    public void Smoke(bool live)
+    {
+        Setup();
+        GlassTests.Check(!win.IsVisible && input != null && list != null, "Load embedded XAML without showing the window");
+        foreach (int value in new[]
+        {
+            1,
+            2,
+            0
+        }
+
+        )
+        {
+            mode = value;
+            Theme();
+        }
+
+        GlassTests.Check(win.Resources.Contains("Base"), "Light, dark and system themes");
+        if (!live)
+            return;
+        string engine = Engine.FindExecutable();
+        GlassTests.Check(engine != null && File.Exists(engine), "Locate Everything");
+        // 只在用户指定实时测试时向现有索引发送查询，不注册热键，不打开文件。
+        var frame = new DispatcherFrame();
+        var poll = new DispatcherTimer
+        {
+            Interval = TimeSpan.FromMilliseconds(40)
+        };
+        int ticks = 0;
+        poll.Tick += delegate
+        {
+            if (!pending || ++ticks > 160)
+                frame.Continue = false;
+        };
+        input.Text = "exact:everything.exe";
+        input.Text = "\"" + engine + "\"";
+        poll.Start();
+        Dispatcher.PushFrame(frame);
+        poll.Stop();
+        bool match = false;
+        foreach (Entry item in list.Items)
+        {
+            if (string.Equals(item.Full, engine, StringComparison.OrdinalIgnoreCase))
+                match = true;
+        }
+
+        GlassTests.Check(!pending && match, "Find the live Everything executable through IPC");
+    }
+}
