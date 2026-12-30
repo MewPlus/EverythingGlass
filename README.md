@@ -6,7 +6,7 @@
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/dark.png">
-  <img src="docs/light.png" alt="EverythingGlass 胶囊形搜索框" width="462">
+  <img src="docs/light.png" alt="EverythingGlass 胶囊形搜索框" width="542">
 </picture>
 
 EverythingGlass 是独立开发的第三方搜索浮窗。它通过 [Everything 本机 IPC](https://www.voidtools.com/support/everything/sdk/ipc/) 查询已有索引，保留原版窗口。扩展不另建索引，也不向网络发送搜索词。
@@ -17,9 +17,14 @@ EverythingGlass 是独立开发的第三方搜索浮窗。它通过 [Everything 
 2. 下载上方的便携包，解压到自己可写的文件夹，双击 `EverythingGlass.exe`。扩展不要求管理员权限，也不会自动安装 Everything 或修改系统透明效果。
 3. 试试输入 `ext:pdf 研究计划`。上下键选择结果，按 **Ctrl + Enter** 在资源管理器中定位文件。
 
-<img src="docs/results.png" width="462" alt="搜索研究计划后列出文件名、目录和修改时间，第一项已选中">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/results-dark.png">
+  <img src="docs/results.png" width="542" alt="搜索研究计划后列出文件名、目录和修改时间，第一项已选中">
+</picture>
 
-图中为示例数据。浮窗按修改时间从新到旧显示最多 150 项，点击「查看全部」会把查询交给 Everything。
+图中使用示例文件和渐变背景演示两种主题。浮窗按修改时间从新到旧显示最多 150 项。长目录优先显示最后两层，悬停可看完整路径。点击左下角的结果数或按 Ctrl + E 在原版查看全部结果。
+
+右下角依次为复制路径、在资源管理器中定位和打开。输入框为空时，右侧窗口图标可直接打开 Everything。
 
 ## 键盘操作
 

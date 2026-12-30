@@ -25,6 +25,18 @@ public class Entry
         }
     }
 
+    // 长目录保留盘符和最后两层，悬停及复制仍使用完整路径。
+    public string Location
+    {
+        get
+        {
+            var parts = Dir.TrimEnd('\\').Split('\\');
+            if (Dir.Length > 36 && parts.Length > 3)
+                return parts[0] + "  ›  …  ›  " + parts[parts.Length - 2] + "  ›  " + parts[parts.Length - 1];
+            return string.Join("  ›  ", parts);
+        }
+    }
+
     public override string ToString()
     {
         return Full;
@@ -64,6 +76,10 @@ static class ShellIcons
         ImageSource image;
         if (cache.TryGetValue(ext, out image))
             return image;
+        if (cache.Count >= 256) cache.Clear();
+        image = DocumentIcons.Create(ext);
+        if (image != null) return cache[ext] = image;
+
         // 只按文件类型取系统图标，不读取文件内容或网络路径。
         Info info;
         SHGetFileInfo(folder ? "folder" : "file" + ext, folder ? 16u : 128u, out info, Marshal.SizeOf(typeof(Info)), 0x110);
@@ -73,8 +89,6 @@ static class ShellIcons
         {
             image = Imaging.CreateBitmapSourceFromHIcon(info.icon, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
             image.Freeze();
-            if (cache.Count >= 256)
-                cache.Clear();
             cache[ext] = image;
             return image;
         }

@@ -53,8 +53,8 @@ partial class Glass
     Compositor compositor;
     DesktopWindowTarget target;
     ContainerVisual root;
-    SpriteVisual topBar, lowerPanel;
-    CompositionRoundedRectangleGeometry topClip, panelClip;
+    SpriteVisual surface;
+    CompositionRoundedRectangleGeometry outline;
     SpriteVisual Layer(out CompositionRoundedRectangleGeometry rect)
     {
         rect = compositor.CreateRoundedRectangleGeometry();
@@ -108,9 +108,8 @@ partial class Glass
             }
 
             root = compositor.CreateContainerVisual();
-            root.Opacity = .72f;
-            topBar = Layer(out topClip);
-            lowerPanel = Layer(out panelClip);
+            root.Opacity = .68f;
+            surface = Layer(out outline);
             target.Root = root;
             Shape((int)(win.Width * source.CompositionTarget.TransformToDevice.M11), 0);
             return true;
@@ -123,22 +122,20 @@ partial class Glass
         }
     }
 
-    // 桌面背景分两层裁切，输入框与结果面板之间保留透明间隙。
+    // 由同一个遮罩承载输入框和结果，留出阴影区域并对齐缩放后的边缘。
     void Shape(int width, int height)
     {
-        if (root == null || width == 0)
-            return;
+        if (root == null || width == 0 || height == 0) return;
         float scale = (float)source.CompositionTarget.TransformToDevice.M11;
-        float cap = (float)Math.Round(54 * scale), y = (float)Math.Round(61 * scale);
-        root.Size = new Vector2(width, Math.Max(cap, height));
-        topClip.Size = topBar.Size = new Vector2(width, cap);
-        topClip.CornerRadius = new Vector2(cap / 2, cap / 2);
-        lowerPanel.IsVisible = height > y;
-        if (height > y)
-        {
-            lowerPanel.Offset = new Vector3(0, y, 0);
-            panelClip.Size = lowerPanel.Size = new Vector2(width, height - y);
-            panelClip.CornerRadius = new Vector2(19 * scale, 19 * scale);
-        }
+        // 按 WPF 实际内容尺寸计算，底层向内收一个物理像素，防止非整数缩放时露出深边。
+        float x = (float)Math.Round(22 * scale), y = (float)Math.Round(16 * scale);
+        float w = Math.Min(width - 2 * x, (float)Math.Round((win.Width - 44) * scale)) - 2;
+        float h = height - y - (float)Math.Round(28 * scale) - 2;
+        if (w <= 0 || h <= 0) return;
+        root.Size = new Vector2(width, height);
+        surface.Offset = new Vector3(x + 1, y + 1, 0);
+        outline.Size = surface.Size = new Vector2(w, h);
+        float radius = h < 56 * scale ? h / 2 : 22 * scale - 1;
+        outline.CornerRadius = new Vector2(radius, radius);
     }
 }

@@ -162,6 +162,42 @@ partial class Glass
             Engine.LocalPath(@"C:\Other.exe") == null, "Reject UNC and unexpected executable names");
     }
 
+    void CheckAppearance()
+    {
+        var surfacePanel = Find<System.Windows.Controls.Grid>("Surface");
+        var rim = Find<System.Windows.Controls.Border>("Rim");
+        var sample = new Entry { Name = "报告.docx", Dir = @"D:\Documents\Projects\Research\2026\设计\样例" };
+        var folder = new Entry { Name = "设计", Dir = @"D:\文档", Folder = true };
+        GlassTests.Check(sample.Location.EndsWith("设计  ›  样例") &&
+            sample.Full == Path.Combine(sample.Dir, sample.Name), "Condensed path preserves original full path");
+        GlassTests.Check(folder.Icon != null && sample.Icon != null && sample.Icon.IsFrozen,
+            "Vector folder and document icons");
+        foreach (int theme in new[] { 1, 2 })
+        {
+            mode = theme;
+            Theme();
+            surfacePanel.Measure(new Size(win.Width, 900));
+            GlassTests.Check(Math.Abs(surfacePanel.DesiredSize.Height - 98) <= 2 &&
+                rim.CornerRadius.TopLeft == 27, "Compact capsule, theme " + theme);
+            input.Text = "报告";
+            debounce.Stop();
+            pending = false;
+            ShowRows(new System.Collections.Generic.List<Entry> { sample, folder }, 2);
+            surfacePanel.Measure(new Size(win.Width, 900));
+            GlassTests.Check(rim.CornerRadius.TopLeft == 22 && list.SelectedIndex == 0 &&
+                Find<FrameworkElement>("Footer").Visibility == Visibility.Visible &&
+                Find<FrameworkElement>("Clear").Visibility == Visibility.Visible &&
+                Find<FrameworkElement>("Confirm").Visibility == Visibility.Collapsed,
+                "Expanded panel and selected item, theme " + theme);
+            ShowRows(new System.Collections.Generic.List<Entry>(), 0);
+            GlassTests.Check(Find<FrameworkElement>("Footer").Visibility == Visibility.Collapsed,
+                "Hide unavailable actions on no results");
+            input.Clear();
+            GlassTests.Check(Find<FrameworkElement>("Panel").Visibility == Visibility.Collapsed &&
+                Find<FrameworkElement>("Confirm").Visibility == Visibility.Visible, "Clear to compact view");
+        }
+    }
+
     public void Smoke(bool live, bool cold)
     {
         Setup();
@@ -180,6 +216,7 @@ partial class Glass
         }
 
         GlassTests.Check(win.Resources.Contains("Base"), "Light, dark and system themes");
+        CheckAppearance();
         StartupTests();
         if (!live && !cold)
             return;

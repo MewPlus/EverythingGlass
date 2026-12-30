@@ -52,8 +52,21 @@ partial class Glass
     void Display(string id, bool show)
     {
         Find<FrameworkElement>(id).Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        if (id == "Clear") Find<Button>("Confirm").Visibility = show ? Visibility.Collapsed : Visibility.Visible;
         if (id == "Body" || id == "Prefs")
-            Find<Border>("Panel").Visibility = (Find<StackPanel>("Body").Visibility == Visibility.Visible || Find<DockPanel>("Prefs").Visibility == Visibility.Visible) ? Visibility.Visible : Visibility.Collapsed;
+        {
+            bool expanded = Find<StackPanel>("Body").Visibility == Visibility.Visible ||
+                            Find<DockPanel>("Prefs").Visibility == Visibility.Visible;
+            var panel = Find<StackPanel>("Panel");
+            bool appearing = expanded && panel.Visibility != Visibility.Visible;
+            panel.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            var radius = new CornerRadius(expanded ? 22 : 27);
+            Find<Border>("Frost").CornerRadius = Find<Border>("Rim").CornerRadius = radius;
+            if (appearing && win.IsVisible && SystemParameters.ClientAreaAnimation)
+                panel.BeginAnimation(UIElement.OpacityProperty,
+                    new System.Windows.Media.Animation.DoubleAnimation(.25, 1, TimeSpan.FromMilliseconds(115))
+                    { FillBehavior = System.Windows.Media.Animation.FillBehavior.Stop });
+        }
     }
 
     void ActionButton(string id, Action a)
@@ -99,22 +112,20 @@ partial class Glass
         glass = Material(clear);
         Sync();
         var r = win.Resources;
-        r["Base"] = Paint(glass ? (dark ? "D31D202C" : "E6F5F9FF") : (dark ? "202430" : "F4F7FC"));
-        r["Ink"] = Paint(dark ? "F8FAFF" : "141924");
-        r["Muted"] = Paint(dark ? "D0D6E2" : "414C60");
-        r["Blue"] = Paint(dark ? "77B9FF" : "0856BC");
-        r["Chip"] = Paint(dark ? "18FFFFFF" : "10052853");
-        r["Line"] = Paint(dark ? "24FFFFFF" : "270C254B");
-        r["Hover"] = Paint(dark ? "21FFFFFF" : "19002863");
-        r["Glaze"] = Grad(dark ? "0DCEE4FF" : "35FFFFFF", dark ? "0619294F" : "1180BCFF", 76);
-        var rim = new LinearGradientBrush();
-        rim.StartPoint = new Point(.12, 0);
-        rim.EndPoint = new Point(.78, 1);
-        rim.GradientStops.Add(new GradientStop(Col(dark ? "77FFFFFF" : "EEFFFFFF"), 0));
-        rim.GradientStops.Add(new GradientStop(Col("13FFFFFF"), .41));
-        rim.GradientStops.Add(new GradientStop(Col(dark ? "33DDE9FF" : "9AFFFFFF"), 1));
-        r["Edge"] = rim;
-        r["Active"] = Grad("F11A69D4", "FA1355BF", 84);
+        r["Base"] = Paint(glass ? (dark ? "C2222329" : "E8F9F9FB") : (dark ? "27282D" : "F6F6F8"));
+        r["Ink"] = Paint(dark ? "FAFAFC" : "1B1B1E");
+        r["Muted"] = Paint(dark ? "CCCDD3" : "54565E");
+        r["Hint"] = Paint(dark ? "BDBFC7" : "63656D");
+        r["Reverse"] = Paint(dark ? "2D2D33" : "FAFAFB");
+        r["Secondary"] = Paint(dark ? "BBBEC7" : "555961");
+        r["Accent"] = Paint(dark ? "82C2FF" : "005FBE");
+        r["Chip"] = Paint(dark ? "38000000" : "14000000");
+        r["Line"] = Paint(dark ? "24FFFFFF" : "20000000");
+        r["Hover"] = Paint(dark ? "17FFFFFF" : "10000000");
+        r["Glaze"] = Grad(dark ? "12FFFFFF" : "48FFFFFF", dark ? "027B93BA" : "0DCBD3EA", 88);
+        r["Edge"] = Grad(dark ? "62FFFFFF" : "FAFFFFFF", dark ? "24FFFFFF" : "779097A3", 80);
+        r["Active"] = Grad(dark ? "573979BD" : "291578EF", dark ? "42477BAF" : "201479F0", 5);
+        r["Segment"] = Paint(dark ? "48FFFFFF" : "FAFFFFFF");
         int i = 0;
         foreach (string id in new[]
         {
@@ -127,8 +138,8 @@ partial class Glass
         {
             var bt = Find<Button>(id);
             bool selected = mode == i++;
-            bt.Background = selected ? (Brush)r["Active"] : Brushes.Transparent;
-            bt.Foreground = selected ? Brushes.White : (Brush)r["Muted"];
+            bt.Background = selected ? (Brush)r["Segment"] : Brushes.Transparent;
+            bt.Foreground = (Brush)r[selected ? "Ink" : "Muted"];
         }
     }
 
@@ -248,13 +259,7 @@ partial class Glass
                     Launch(false);
             }
         };
-        ActionButton("Confirm", () =>
-        {
-            if (list.SelectedItem == null && !pending)
-                Native();
-            else
-                Launch(false);
-        });
+        ActionButton("Confirm", Native);
         ActionButton("More", TogglePrefs);
         ActionButton("Auto", () => Choose(0));
         ActionButton("Light", () => Choose(1));
@@ -291,11 +296,11 @@ partial class Glass
         var a = tr.Transform(new Point(area.Left, area.Top));
         var b = tr.Transform(new Point(area.Right, area.Bottom));
         double h = b.Y - a.Y;
-        win.Width = Math.Min(462, b.X - a.X - 28);
-        rows = Math.Max(1, Math.Min(7, (int)((h * .84 - 210) / 49)));
-        list.MaxHeight = 49 * rows;
+        win.Width = Math.Min(506, b.X - a.X);
+        rows = Math.Max(1, Math.Min(7, (int)((h * .84 - 210) / 50)));
+        list.MaxHeight = 50 * rows;
         win.Left = (a.X + b.X - win.Width) * .5;
-        win.Top = a.Y + Math.Max(10, Math.Min(h * .265, h - rows * 49 - 210));
+        win.Top = a.Y + Math.Max(10, Math.Min(h * .265 - 16, h - rows * 50 - 210));
         win.Show();
         Sync();
         SetForegroundWindow(hwnd);
@@ -372,7 +377,7 @@ partial class Glass
     {
         Display("Body", true);
         Display("Footer", items.Count > 0);
-        status.Text = count == 0 ? "没有找到匹配项" : (count > items.Count ? string.Format("最近修改的 {0} 项  /  共 {1:N0} 项", items.Count, count) : string.Format("{0} 项结果  ·  最近修改优先", count));
+        status.Text = count == 0 ? "没有找到匹配项" : (count > items.Count ? string.Format("共 {0:N0} 项 · 显示前 {1} 项", count, items.Count) : string.Format("{0} 项结果", count));
         list.ItemsSource = items;
         if (items.Count > 0)
         {
